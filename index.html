@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Path Pro — Intelligent Agent Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #060d1a;
+  --surface: #0d1f38;
+  --surface2: #132847;
+  --border: rgba(99,179,237,0.18);
+  --accent: #1DF7B5;
+  --accent2: #3b8beb;
+  --danger: #f75c5c;
+  --gold: #f7c948;
+  --text: #e8f4ff;
+  --muted: #6b8cad;
+  --font-display: 'Syne', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-display);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 12px 40px;
+  background-image:
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(29,247,181,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 80% 80%, rgba(59,139,235,0.07) 0%, transparent 60%);
+}
+
+header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+header h1 {
+  font-size: clamp(24px, 5vw, 40px);
+  font-weight: 800;
+  letter-spacing: -1px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.1;
+  margin-bottom: 4px;
+}
+
+header p {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.topic-badge {
+  display: inline-block;
+  background: rgba(29,247,181,0.1);
+  border: 1px solid rgba(29,247,181,0.3);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  margin-top: 8px;
+}
+
+#game-wrap {
+  width: 100%;
+  max-width: 620px;
+}
+
+.hud {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  flex: 1;
+  min-width: 80px;
+  text-align: center;
+}
+
+.stat b {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.stat.accent b { color: var(--accent); }
+.stat.danger b { color: var(--danger); }
+.stat.gold b { color: var(--gold); }
+
+#msg {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+  min-height: 20px;
+  margin-bottom: 10px;
+  letter-spacing: 0.5px;
+}
+#msg::before { content: "> "; }
+
+.grid-container {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.grid-container::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 16px 16px 0 0;
+}
+
+#grid {
+  display: inline-grid;
+  gap: 5px;
+  width: 100%;
+  justify-content: center;
+}
+
+.cell {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  background: var(--surface2);
+  border: 1px solid rgba(255,255,255,0.05);
+  transition: transform 0.1s, background 0.15s;
+  position: relative;
+}
+
+.cell.player {
+  background: rgba(29,247,181,0.2);
+  border: 1px solid rgba(29,247,181,0.6);
+  box-shadow: 0 0 12px rgba(29,247,181,0.25);
+}
+
+.cell.goal {
+  background: rgba(247,92,92,0.2);
+  border: 1px solid rgba(247,92,92,0.6);
+  box-shadow: 0 0 12px rgba(247,92,92,0.2);
+  animation: pulse-goal 2s infinite;
+}
+
+.cell.wall {
+  background: rgba(30,40,60,0.9);
+  border: 1px solid rgba(255,255,255,0.04);
+  font-size: 18px;
+}
+
+.cell.coin {
+  background: rgba(247,201,72,0.15);
+  border: 1px solid rgba(247,201,72,0.4);
+}
+
+.cell.boost {
+  background: rgba(59,139,235,0.15);
+  border: 1px solid rgba(59,139,235,0.4);
+}
+
+.cell.path {
+  background: rgba(29,247,181,0.07);
+  border: 1px dashed rgba(29,247,181,0.3);
+}
+
+@keyframes pulse-goal {
+  0%,100% { box-shadow: 0 0 10px rgba(247,92,92,0.2); }
+  50% { box-shadow: 0 0 22px rgba(247,92,92,0.45); }
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.controls button {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  font-size: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, transform 0.1s, border-color 0.15s;
+}
+
+.controls button:hover {
+  background: var(--surface2);
+  border-color: rgba(99,179,237,0.4);
+}
+
+.controls button:active { transform: scale(0.92); }
+.empty-cell { width: 48px; height: 48px; }
+
+.action-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.btn {
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  transition: all 0.15s;
+  letter-spacing: 0.5px;
+}
+
+.btn:hover {
+  background: var(--surface2);
+  color: var(--text);
+  border-color: rgba(99,179,237,0.4);
+}
+
+.btn.ai {
+  border-color: rgba(29,247,181,0.4);
+  color: var(--accent);
+  background: rgba(29,247,181,0.06);
+}
+
+.btn.ai:hover {
+  background: rgba(29,247,181,0.14);
+  border-color: rgba(29,247,181,0.7);
+}
+
+.btn.ai.running {
+  animation: btn-pulse 1.5s infinite;
+}
+
+@keyframes btn-pulse {
+  0%,100% { box-shadow: 0 0 0 rgba(29,247,181,0); }
+  50% { box-shadow: 0 0 10px rgba(29,247,181,0.35); }
+}
+
+.legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.leg { display: flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+/* Overlay Modal */
+#overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(6,13,26,0.85);
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  backdrop-filter: blur(4px);
+}
+#overlay.show { display: flex; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid rgba(29,247,181,0.3);
+  border-radius: 20px;
+  padding: 2rem 2.5rem;
+  text-align: center;
+  max-width: 320px;
+  width: 90%;
+  position: relative;
+  overflow: hidden;
+}
+
+.modal::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+
+.modal .stars {
+  font-size: 32px;
+  margin-bottom: 10px;
+  letter-spacing: 4px;
+}
+
+.modal h2 {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.modal p {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 1.4rem;
+  line-height: 1.8;
+}
+
+.modal button {
+  padding: 10px 28px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #06101a;
+  letter-spacing: 1px;
+  transition: opacity 0.15s, transform 0.1s;
+}
+
+.modal button:hover { opacity: 0.88; }
+.modal button:active { transform: scale(0.96); }
+
+.keys-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+  opacity: 0.6;
+  margin-top: 8px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Smart Path Pro</h1>
+  <p>Intelligent Software Agent Simulation</p>
+  <span class="topic-badge">TOPIC 5 — INTELLIGENT AGENTS</span>
+</header>
+
+<div id="game-wrap">
+  <div class="hud">
+    <div class="stat">LEVEL<b id="s-level">1/10</b></div>
+    <div class="stat danger">MOVES<b id="s-moves">—</b></div>
+    <div class="stat accent">TIME<b id="s-time">—</b></div>
+    <div class="stat gold">SCORE<b id="s-score">0</b></div>
+  </div>
+
+  <div id="msg">Reach the goal. Collect coins for bonus points.</div>
+
+  <div class="grid-container">
+    <div id="grid"></div>
+  </div>
+
+  <div class="controls">
+    <div class="empty-cell"></div>
+    <button onclick="move(-1,0)" title="Up">↑</button>
+    <div class="empty-cell"></div>
+    <button onclick="move(0,-1)" title="Left">←</button>
+    <button onclick="move(1,0)" title="Down">↓</button>
+    <button onclick="move(0,1)" title="Right">→</button>
+  </div>
+
+  <div class="action-row">
+    <button class="btn ai" id="btn-step" onclick="doAIStep()">AI Step</button>
+    <button class="btn ai" id="btn-solve" onclick="runAI()">AI Solve</button>
+    <button class="btn" onclick="restartLevel()">Restart</button>
+    <button class="btn" onclick="resetGame()">New Game</button>
+  </div>
+
+  <div class="legend">
+    <div class="leg"><div class="dot" style="background:rgba(29,247,181,0.6)"></div>Agent 🤖</div>
+    <div class="leg"><div class="dot" style="background:rgba(247,92,92,0.6)"></div>Goal 🏁</div>
+    <div class="leg"><div class="dot" style="background:#888"></div>Wall 🚧</div>
+    <div class="leg"><div class="dot" style="background:rgba(247,201,72,0.6)"></div>Coin +20pts 💎</div>
+    <div class="leg"><div class="dot" style="background:rgba(59,139,235,0.6)"></div>Boost +3moves ⚡</div>
+  </div>
+
+  <p class="keys-hint">Keyboard: Arrow keys or W A S D</p>
+</div>
+
+<div id="overlay">
+  <div class="modal">
+    <div class="stars" id="m-stars"></div>
+    <h2 id="m-title"></h2>
+    <p id="m-body"></p>
+    <button onclick="dismissModal()">CONTINUE</button>
+  </div>
+</div>
+
+<script>
+let level=1,maxLevel=10,score=0;
+let player,goal,walls,coins,boosts,size,movesLeft,timeLeft,timer;
+let aiPath=[],aiRunning=false,gameOver=false;
+
+function rand(max){return Math.floor(Math.random()*max)}
+
+function safePos(sz,exclude){
+  let pos,tries=0;
+  do{pos=[rand(sz),rand(sz)];tries++}
+  while(tries<300&&exclude.some(e=>e[0]==pos[0]&&e[1]==pos[1]));
+  return pos;
+}
+
+function generateLevel(lv){
+  const sz=4+Math.floor(lv/2);
+  const reserved=[[0,0],[sz-1,sz-1]];
+  let ws=[],cs=[],bs=[];
+  for(let i=0;i<lv+2;i++){let p=safePos(sz,reserved.concat(ws));ws.push(p)}
+  for(let i=0;i<lv;i++){let p=safePos(sz,reserved.concat(ws).concat(cs));cs.push(p)}
+  for(let i=0;i<Math.floor(lv/2);i++){let p=safePos(sz,reserved.concat(ws).concat(cs).concat(bs));bs.push(p)}
+  return{size:sz,walls:ws,coins:cs,boosts:bs,moves:10+lv*2,time:25+lv*3};
+}
+
+function startLevel(){
+  clearInterval(timer);
+  aiRunning=false;gameOver=false;aiPath=[];
+  setAIRunning(false);
+  const lv=generateLevel(level);
+  size=lv.size;walls=lv.walls;coins=[...lv.coins];boosts=[...lv.boosts];
+  movesLeft=lv.moves;timeLeft=lv.time;
+  player=[0,0];goal=[size-1,size-1];
+  draw();updateHUD();
+  msg("Reach the goal! Collect coins for bonus points.");
+  timer=setInterval(()=>{
+    if(gameOver)return;
+    timeLeft--;updateHUD();
+    if(timeLeft<=0)lose("Time's up!");
+  },1000);
+}
+
+function restartLevel(){clearInterval(timer);aiRunning=false;setAIRunning(false);startLevel()}
+function resetGame(){clearInterval(timer);level=1;score=0;aiRunning=false;setAIRunning(false);startLevel()}
+
+function draw(showPath){
+  const grid=document.getElementById("grid");
+  const cellSize=Math.min(52, Math.floor((Math.min(window.innerWidth,620)-60)/size));
+  grid.style.gridTemplateColumns=`repeat(${size},${cellSize}px)`;
+  grid.style.gap="5px";
+  grid.innerHTML="";
+  for(let i=0;i<size;i++){
+    for(let j=0;j<size;j++){
+      const cell=document.createElement("div");
+      cell.className="cell";
+      cell.style.width=cellSize+"px";
+      cell.style.height=cellSize+"px";
+      cell.style.fontSize=Math.round(cellSize*0.42)+"px";
+      const inPath=showPath&&aiPath.some(p=>p[0]==i&&p[1]==j)&&!(i==player[0]&&j==player[1])&&!(i==goal[0]&&j==goal[1]);
+      if(i==player[0]&&j==player[1]){cell.classList.add("player");cell.textContent="🤖"}
+      else if(i==goal[0]&&j==goal[1]){cell.classList.add("goal");cell.textContent="🏁"}
+      else if(has(walls,i,j)){cell.classList.add("wall");cell.textContent="🚧"}
+      else if(has(coins,i,j)){cell.classList.add("coin");cell.textContent="💎"}
+      else if(has(boosts,i,j)){cell.classList.add("boost");cell.textContent="⚡"}
+      else if(inPath){cell.classList.add("path")}
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function has(arr,x,y){return arr.some(a=>a[0]==x&&a[1]==y)}
+function eq(a,b){return a[0]==b[0]&&a[1]==b[1]}
+
+function updateHUD(){
+  document.getElementById("s-level").textContent=`${level}/${maxLevel}`;
+  document.getElementById("s-moves").textContent=movesLeft;
+  document.getElementById("s-time").textContent=timeLeft;
+  document.getElementById("s-score").textContent=score;
+}
+
+function msg(m){document.getElementById("msg").textContent=m}
+
+function move(dx,dy){
+  if(gameOver)return;
+  const nx=player[0]+dx,ny=player[1]+dy;
+  if(nx<0||ny<0||nx>=size||ny>=size)return;
+  if(has(walls,nx,ny))return;
+  player=[nx,ny];movesLeft--;
+  coins=coins.filter(c=>{if(eq(c,player)){score+=20;msg("Coin collected! +20 pts");return false}return true});
+  boosts=boosts.filter(b=>{if(eq(b,player)){movesLeft+=3;msg("Boost! +3 moves");return false}return true});
+  draw(true);updateHUD();
+  if(eq(player,goal)){win();return}
+  if(movesLeft<=0){lose("No moves left!");return}
+}
+
+function win(){
+  clearInterval(timer);gameOver=true;aiRunning=false;setAIRunning(false);
+  const stars=movesLeft>8?3:movesLeft>3?2:1;
+  const bonus=movesLeft*10+timeLeft*2;
+  score+=bonus;updateHUD();
+  const starsStr="★".repeat(stars)+"☆".repeat(3-stars);
+  showModal(starsStr,`Level ${level} Complete`,`+${bonus} bonus pts\nTotal score: ${score}`,()=>{
+    level++;
+    if(level>maxLevel){showModal("★★★","YOU WIN!",`Final score: ${score}\nCongratulations!`,()=>{level=1;score=0;startLevel()})}
+    else{startLevel()}
+  });
+}
+
+function lose(reason){
+  clearInterval(timer);gameOver=true;aiRunning=false;setAIRunning(false);
+  showModal("","Game Over",reason+"\nTry again!",()=>startLevel());
+}
+
+let modalCb=null;
+function showModal(stars,title,body,cb){
+  document.getElementById("m-stars").textContent=stars;
+  document.getElementById("m-title").textContent=title;
+  document.getElementById("m-body").textContent=body;
+  modalCb=cb;
+  document.getElementById("overlay").classList.add("show");
+}
+function dismissModal(){
+  document.getElementById("overlay").classList.remove("show");
+  if(modalCb){modalCb();modalCb=null}
+}
+
+// ===== A* INTELLIGENT AGENT =====
+function heuristic(a,b){return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])}
+
+function astar(start,goalPos,wallList,sz){
+  const key=p=>p[0]*100+p[1];
+  const open=[{pos:start,g:0,f:heuristic(start,goalPos),from:null}];
+  const closed=new Map();
+  while(open.length){
+    open.sort((a,b)=>a.f-b.f);
+    const cur=open.shift();
+    const k=key(cur.pos);
+    if(closed.has(k))continue;
+    closed.set(k,cur);
+    if(eq(cur.pos,goalPos)){
+      const path=[];let n=cur;
+      while(n){path.unshift(n.pos);n=n.from}
+      return path;
+    }
+    for(const [dx,dy] of[[-1,0],[1,0],[0,-1],[0,1]]){
+      const np=[cur.pos[0]+dx,cur.pos[1]+dy];
+      if(np[0]<0||np[1]<0||np[0]>=sz||np[1]>=sz)continue;
+      if(has(wallList,np[0],np[1]))continue;
+      if(closed.has(key(np)))continue;
+      const g=cur.g+1;
+      open.push({pos:np,g,f:g+heuristic(np,goalPos),from:cur});
+    }
+  }
+  return null;
+}
+
+function computeAIPath(){
+  const path=astar(player,goal,walls,size);
+  aiPath=path||[];draw(true);return path;
+}
+
+function doAIStep(){
+  if(gameOver)return;
+  const path=computeAIPath();
+  if(!path||path.length<2){msg("No path found!");return}
+  const next=path[1];
+  move(next[0]-player[0],next[1]-player[1]);
+}
+
+function setAIRunning(val){
+  aiRunning=val;
+  const btn=document.getElementById("btn-solve");
+  if(val){btn.textContent="Stop AI";btn.classList.add("running")}
+  else{btn.textContent="AI Solve";btn.classList.remove("running")}
+}
+
+function runAI(){
+  if(gameOver)return;
+  if(aiRunning){setAIRunning(false);msg("AI stopped.");return}
+  setAIRunning(true);msg("AI solving with A* pathfinding...");
+  function step(){
+    if(!aiRunning||gameOver)return;
+    const path=computeAIPath();
+    if(!path||path.length<2){setAIRunning(false);msg("AI: no path found!");return}
+    move(path[1][0]-player[0],path[1][1]-player[1]);
+    if(!gameOver&&!eq(player,goal)&&movesLeft>0)setTimeout(step,340);
+    else setAIRunning(false);
+  }
+  step();
+}
+
+document.addEventListener("keydown",e=>{
+  const map={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1],w:[-1,0],s:[1,0],a:[0,-1],d:[0,1]};
+  const d=map[e.key];
+  if(d){e.preventDefault();move(d[0],d[1])}
+});
+
+startLevel();
+</script>
+</body>
+</html>
